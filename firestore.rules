@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(uid())); }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/coaches/$(uid())); }
+    function team(id) { return get(/databases/$(database)/documents/teams/$(id)).data; }
+    function isCoach(id) { return signedIn() && (isAdmin() || team(id).ownerId == uid() || uid() in team(id).coachIds); }
+    function mine() { return request.resource.data.createdBy == uid(); }
+
+    // Site admins: add a document with your user ID here by hand in the Firebase console.
+    match /admins/{id} { allow read: if true; allow write: if false; }
+
+    // Coach profiles: everyone reads, each person writes only their own.
+    match /coaches/{id} {
+      allow read: if true;
+      allow create, update: if signedIn() && id == uid()
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+      allow delete: if signedIn() && (id == uid() || isAdmin());
+    }
+
+    // Teams: a coach with a profile creates one and becomes head coach.
+    match /teams/{id} {
+      allow read: if true;
+      allow create: if hasProfile() && mine() && request.resource.data.ownerId == uid() && request.resource.data.coachIds == [uid()];
+      allow update: if isAdmin() || resource.data.ownerId == uid()
+        // a coach may only remove themselves (leave the team)
+        || (signedIn() && uid() in resource.data.coachIds && uid() != resource.data.ownerId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coachIds'])
+            && request.resource.data.coachIds.toSet() == resource.data.coachIds.toSet().difference([uid()].toSet()));
+      allow delete: if isAdmin() || resource.data.ownerId == uid();
+    }
+
+    // Join requests: the coach creates their own; they, the head coach or an admin can remove it.
+    match /requests/{id} {
+      allow read: if true;
+      allow create: if hasProfile() && request.resource.data.coachId == uid() && mine();
+      allow delete: if signedIn() && (resource.data.coachId == uid() || isAdmin() || team(resource.data.teamId).ownerId == uid());
+    }
+
+    // Swimmers: only coaches of the swimmer's team.
+    match /swimmers/{id} {
+      allow read: if true;
+      allow create: if isCoach(request.resource.data.teamId) && mine();
+      allow update: if isCoach(resource.data.teamId) && isCoach(request.resource.data.teamId);
+      allow delete: if isCoach(resource.data.teamId);
+    }
+
+    // Times: only coaches of the team, only for swimmers on that team.
+    match /times/{id} {
+      allow read: if true;
+      allow create: if isCoach(request.resource.data.teamId) && mine()
+        && get(/databases/$(database)/documents/swimmers/$(request.resource.data.swimmerId)).data.teamId == request.resource.data.teamId
+        && request.resource.data.cs is int && request.resource.data.cs > 0;
+      allow delete: if isCoach(resource.data.teamId);
+    }
+
+    // Meets: any coach with a profile creates; creator or admin changes or deletes.
+    match /meets/{id} {
+      allow read: if true;
+      allow create: if hasProfile() && mine();
+      allow update, delete: if signedIn() && (resource.data.createdBy == uid() || isAdmin());
+    }
+  }
+}

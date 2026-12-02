@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwimRank</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brisk and competitive, a meet-day results board run by coaches
+   IDEA: the pool deck: lanes, lane ropes, the scoreboard and the results sheet
+   PICTURE: a top-down eight-lane pool with swimmers in motion; the ranking board as a scoreboard
+   COLOUR and TYPE: pool blue dominant, tile white support, lane-rope yellow accent; Barlow Condensed + Barlow
+   LAYOUT: sticky deck bar, hero pool on home, one working view at a time, detail sheets */
+:root{color-scheme:light dark;--bg:light-dark(#f2f7fb,#06131f);--card:light-dark(#fff,#0c2133);--ink:light-dark(#0b2238,#e4f0fa);--mut:light-dark(#4d6880,#93acc2);--line:light-dark(#d5e3ee,#1b3a54);--pool:light-dark(#0857a8,#4aa3ff);--deep:light-dark(#063f7c,#04223f);--rope:#ffc928;--bad:light-dark(#c62e29,#ff6b66);--ok:light-dark(#137a43,#4fd18b);--board:#061a2d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(30px,4vw,44px)}h3{font-size:23px;margin:26px 0 10px}
+a{color:var(--pool)}p{margin:6px 0}
+.top{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff}
+.top::after{content:"";display:block;height:6px;background:repeating-linear-gradient(90deg,var(--rope) 0 22px,#e8413a 22px 44px,#fff 44px 66px,#1d7fe0 66px 88px)}
+.bar{max-width:1240px;margin:0 auto;padding:8px max(5vw,16px) 0;display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font:700 26px "Barlow Condensed",sans-serif;flex:none}
+.tabs{display:flex;gap:2px;flex:1}
+.tabs a{flex:none;color:#cfe2f5;text-decoration:none;font:600 16px Barlow,sans-serif;padding:12px 11px;border-bottom:4px solid transparent}
+.tabs a.on{color:#fff;border-color:var(--rope)}.tabs .sep{flex:none;width:1px;background:#ffffff33;margin:12px 6px}
+.acct{flex:none;display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;padding:6px 4px;min-height:44px}
+.acct span{font-size:14px;line-height:1.2}.acct small{display:block;color:#bcd6ef}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 15px Barlow,sans-serif;background:var(--rope);color:#0b2238;flex:none}
+@media(max-width:900px){.bar{flex-wrap:wrap}.tabs{order:3;flex-basis:100%}.acct span{display:none}.logo{margin-right:auto}}
+.onb{background:var(--rope);color:#0b2238;text-align:center;padding:9px 16px;font-weight:600}.onb a{color:#0b2238}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 70px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.mut{color:var(--mut)}
+.hero{background:var(--deep);color:#fff;border-radius:18px;padding:clamp(22px,4vw,44px);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero p{color:#cfe2f5;font-size:17px;max-width:46ch}.hero .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.pool{width:100%;height:auto;display:block;border-radius:12px;box-shadow:0 18px 40px #0005}
+.sw{animation:swim 9s ease-in-out infinite alternate}.sw.b{animation-duration:11s}.sw.c{animation-duration:7.5s}
+@keyframes swim{from{transform:translateX(0)}to{transform:translateX(330px)}}
+@media(prefers-reduced-motion:reduce){.sw{animation:none}}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font:700 clamp(32px,4.5vw,48px)/1 "Barlow Condensed",sans-serif;color:var(--pool)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:24px;align-items:start}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+:focus-visible{outline:3px solid var(--rope);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--pool);color:#fff;font:600 16px Barlow,sans-serif;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn.y{background:var(--rope);color:#0b2238}.btn.gh{background:transparent;color:inherit;border:1px solid currentColor}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.del{background:transparent;color:var(--bad);border:1px solid currentColor}
+.row-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+form.f,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:22px}
+form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+form.f .full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk{font:700 24px "Barlow Condensed",sans-serif;color:var(--pool);width:3.2em}
+tr.p1 .rk{color:#c99512}tr.p2 .rk{color:#7f8f9c}tr.p3 .rk{color:#b0683a}
+.tm{font:700 21px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+tr.row{cursor:pointer}tr.row:hover td,tr.row:focus td{background:color-mix(in srgb,var(--pool) 7%,transparent)}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--pool) 15%,transparent);color:var(--pool);vertical-align:middle}
+.badge.pb{background:var(--rope);color:#0b2238}.badge.hc{background:var(--deep);color:#fff}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.pod{background:var(--board);color:#e9f3ff;border-radius:12px;padding:14px 16px;cursor:pointer;border:0;text-align:left;font:inherit;border-top:5px solid var(--c)}
+.pod .pl{font:700 15px "Barlow Condensed";color:var(--c)}.pod .tt{font:700 clamp(30px,4vw,44px)/1.05 "Barlow Condensed";color:var(--rope);font-variant-numeric:tabular-nums}
+@media(max-width:600px){.podium{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;border-top:6px solid var(--c,var(--pool))}
+.card h3{margin:0 0 4px}
+.empty{padding:26px;text-align:center;border:2px dashed var(--line);border-radius:12px;color:var(--mut)}
+.note{background:color-mix(in srgb,var(--rope) 25%,var(--card));border-radius:10px;padding:10px 14px;margin-bottom:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;color:var(--ink);font:600 15px Barlow,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
+.seg button.on{background:var(--pool);color:#fff}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.steps li{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.steps i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-weight:700;flex:none}
+.steps li.done i{background:var(--ok);border-color:var(--ok);color:#fff}.steps li.done span{color:var(--mut);text-decoration:line-through}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches label{display:block;cursor:pointer}.swatches input{position:absolute;opacity:0;width:1px;height:1px}
+.swatches span{display:block;width:34px;height:34px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px var(--line)}
+.swatches input:checked+span{border-color:var(--ink)}.swatches input:focus-visible+span{outline:3px solid var(--rope)}
+.list{display:grid;gap:6px}
+.li{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;flex-wrap:wrap}
+.fig{position:relative;min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:12px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+dialog{border:0;border-radius:14px;padding:0;width:min(920px,94vw);max-height:88vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(3 20 40/.6)}
+.dh{position:sticky;top:0;z-index:1;background:var(--deep);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;gap:12px;align-items:start;border-bottom:6px solid var(--c,var(--rope))}
+.dh p{margin:4px 0 0;color:#bcd6ef}.dh h2{font-size:32px}
+.db{padding:4px 20px 22px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.on{opacity:1}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:110px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
+<script src="config.js"></script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="logo" href="#home"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#ffc928"/><path d="M4 17c3-3 5-3 7.5 0s5 3 7.5 0 5-3 7 0" stroke="#063f7c" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M6 22c3-2.5 5-2.5 7 0s5 2.5 7 0" stroke="#063f7c" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".6"/></svg>SwimRank</a>
+    <nav class="tabs scroll" id="nav"><a href="#home">Home</a><a href="#rankings">Rankings</a><a href="#teams">Teams</a><a href="#swimmers">Swimmers</a><a href="#meets">Meets</a><span class="sep"></span><a href="#my-team">My team</a><a href="#enter">Enter results</a></nav>
+    <button class="btn y sm" id="gBtn" data-act="signin" hidden style="flex:none"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="margin-right:8px;background:#fff;border-radius:50%;padding:2px"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.4 5.7c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
+    <a class="acct" href="#account" id="acct"><div class="av" id="acAv">?</div><span><b id="acName">Loading…</b><small id="acRole"></small></span></a>
+  </div>
+</header>
+<div class="onb" id="onb" hidden></div>
+<main class="wrap">
+  <div id="status" class="note" hidden></div>
+
+  <section id="v-home">
+    <div class="hero">
+      <div>
+        <h1>Every club's times, ranked side by side</h1>
+        <p>Coaches keep their own roster and results. SwimRank turns them into live rankings by event, age group, country and season.</p>
+        <div class="acts"><a class="btn y" href="#rankings">See the rankings</a><a class="btn gh" href="#my-team" id="heroCta">Set up your team</a></div>
+      </div>
+      <svg class="pool" viewBox="0 0 560 330" role="img" aria-label="Top-down view of an eight-lane pool with swimmers"><defs><linearGradient id="wa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f8ee8"/><stop offset="1" stop-color="#0a5fb4"/></linearGradient><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><g id="poolG"></g></svg>
+    </div>
+    <div class="stats" id="hStats"></div>
+    <div id="hSteps"></div>
+    <div class="cols">
+      <div><div class="head" style="margin:0"><h3>Event leaders</h3><div class="seg" id="hCo"><button data-co="LCM" class="on">50 m</button><button data-co="SCM">25 m</button><button data-co="SCY">Yards</button></div></div><div id="hLead"></div></div>
+      <div><h3>Latest swims</h3><div id="hLatest"></div></div>
+    </div>
+  </section>
+
+  <section id="v-rankings" hidden>
+    <div class="head"><div><h2 id="rkTitle">Rankings</h2><p class="mut" id="rkSub"></p></div></div>
+    <div class="filters">
+      <label>Event<select id="fEv"></select></label>
+      <label>Course<select id="fCo"><option value="LCM">Long course (50 m)</option><option value="SCM">Short course (25 m)</option><option value="SCY">Yards (25 yd)</option></select></label>
+      <label>Gender<select id="fGe"><option value="">All</option><option value="F">Women</option><option value="M">Men</option></select></label>
+      <label>Age group<select id="fAg"><option value="">All ages</option><option value="0-10">10 and under</option><option value="11-12">11–12</option><option value="13-14">13–14</option><option value="15-16">15–16</option><option value="17-18">17–18</option><option value="19-99">19 and over</option></select></label>
+      <label>Country<select id="fCt"></select></label>
+      <label>Season<select id="fYr"></select></label>
+      <label>Search<input id="fQ" type="search" placeholder="Swimmer or team"></label>
+    </div>
+    <div id="rkPod"></div><div id="rkOut"></div>
+  </section>
+
+  <section id="v-teams" hidden>
+    <div class="head"><div><h2>Teams</h2><p class="mut">Every club on SwimRank. Coaches can ask to join a team from its page.</p></div><label style="min-width:220px">Search<input id="tmQ" type="search" placeholder="Team, city or country"></label></div>
+    <div id="tmOut" class="cards"></div>
+  </section>
+
+  <section id="v-swimmers" hidden>
+    <div class="head"><div><h2>Swimmers</h2><p class="mut">Open a swimmer for personal bests, world rank and progression.</p></div></div>
+    <div class="filters" style="margin-bottom:14px"><label>Search<input id="swQ" type="search" placeholder="Name"></label><label>Team<select id="swF"></select></label><label>Gender<select id="swG"><option value="">All</option><option value="F">Female</option><option value="M">Male</option></select></label></div>
+    <div id="swOut"></div>
+  </section>
+
+  <section id="v-meets" hidden>
+    <div class="head"><div><h2>Meets</h2><p class="mut">Competitions, with results grouped by event.</p></div></div>
+    <form class="f" id="meForm">
+      <label>Meet name<input id="eName" required autocomplete="off"></label>
+      <label>Date<input id="eDate" type="date" required></label>
+      <label>Location<input id="eLoc" autocomplete="off"></label>
+      <label>Course<select id="eCo"><option value="LCM">Long course (50 m)</option><option value="SCM">Short course (25 m)</option><option value="SCY">Yards (25 yd)</option></select></label>
+      <button class="btn">Create meet</button>
+    </form>
+    <div id="meOut"></div>
+  </section>
+
+  <section id="v-my-team" hidden>
+    <div id="mtGate"></div>
+    <div id="mtNone" hidden>
+      <div class="head"><div><h2>Set up your team</h2><p class="mut">Create a new club, or ask to join one that's already here. The head coach approves join requests.</p></div></div>
+      <div class="cols">
+        <form class="f" id="tmForm" style="grid-template-columns:minmax(0,1fr)">
+          <h3 style="margin:0">Create a team</h3>
+          <label>Team name<input id="mName" required autocomplete="off" placeholder="e.g. SC Basel"></label>
+          <label>City<input id="mCity" autocomplete="off"></label>
+          <label>Country<input id="mCountry" required list="countries" autocomplete="off"></label>
+          <div><span class="mut" style="font-size:13px;font-weight:600">Team colour</span><div class="swatches" id="mCol"></div></div>
+          <button class="btn">Create team as head coach</button>
+        </form>
+        <div class="panel">
+          <h3 style="margin:0 0 10px">Join a team</h3>
+          <form id="joinForm" style="display:grid;gap:10px"><label>Team<select id="jTeam"></select></label><button class="btn">Send join request</button></form>
+          <div id="myReqs" style="margin-top:14px"></div>
+        </div>
+      </div>
+    </div>
+    <div id="mtMain" hidden>
+      <div class="head"><div id="mtHead"></div><label id="mtSelL" style="min-width:220px">Team<select id="mtSel"></select></label></div>
+      <div class="stats" id="mtStats"></div>
+      <h3>Roster</h3>
+      <form class="f" id="swForm">
+        <label>First name<input id="sFirst" required autocomplete="off"></label>
+        <label>Last name<input id="sLast" required autocomplete="off"></label>
+        <label>Gender<select id="sGe"><option value="F">Female</option><option value="M">Male</option></select></label>
+        <label>Birth year<input id="sBy" type="number" min="1920" max="2026" required placeholder="2010"></label>
+        <button class="btn">Add swimmer</button>
+      </form>
+      <div id="mtRoster"></div>
+      <div class="cols">
+        <div><h3>Coaches</h3><div id="mtCoaches"></div></div>
+        <div id="mtSetW"><h3>Team settings</h3>
+          <form class="f" id="setForm" style="grid-template-columns:minmax(0,1fr)">
+            <label>Team name<input id="xName" required autocomplete="off"></label>
+            <label>City<input id="xCity" autocomplete="off"></label>
+            <label>Country<input id="xCountry" required list="countries" autocomplete="off"></label>
+            <div><span class="mut" style="font-size:13px;font-weight:600">Team colour</span><div class="swatches" id="xCol"></div></div>
+            <div class="row-btns" style="justify-content:start"><button class="btn">Save changes</button><span id="mtDel"></span></div>
+          </form>
+        </div>
+      </div>
+      <h3>Team records</h3><div id="mtRec"></div>
+    </div>
+  </section>
+
+  <section id="v-enter" hidden>
+    <div class="head"><div><h2>Enter results</h2><p class="mut">Type times as m:ss.hh, for example 58.32 or 2:04.10. New personal bests are flagged as you save.</p></div><div class="seg" id="enMode"><button data-m="bulk" class="on">Whole team</button><button data-m="one">One swim</button></div></div>
+    <div id="enGate"></div>
+    <div id="enBody">
+      <form class="f" id="bulkForm">
+        <label>Team<select id="bTeam"></select></label>
+        <label>Meet (optional)<select id="bMeet" class="meetSel"></select></label>
+        <label>Event<select id="bEv"></select></label>
+        <label>Course<select id="bCo"><option value="LCM">Long course (50 m)</option><option value="SCM">Short course (25 m)</option><option value="SCY">Yards (25 yd)</option></select></label>
+        <label>Date<input id="bDate" type="date" required></label>
+        <label>Show<select id="bGe"><option value="">All swimmers</option><option value="F">Female</option><option value="M">Male</option></select></label>
+        <div class="full" id="bulkRows"></div>
+        <div class="full row-btns"><button class="btn">Save all entered times</button></div>
+      </form>
+      <form class="f" id="timeForm" hidden>
+        <label>Team<select id="tTeam"></select></label>
+        <label>Swimmer<select id="tSw" required></select></label>
+        <label>Meet (optional)<select id="tMeet" class="meetSel"></select></label>
+        <label>Event<select id="tEv"></select></label>
+        <label>Course<select id="tCo"><option value="LCM">Long course (50 m)</option><option value="SCM">Short course (25 m)</option><option value="SCY">Yards (25 yd)</option></select></label>
+        <label>Time<input id="tTime" required placeholder="1:02.45" inputmode="decimal" autocomplete="off"></label>
+        <label>Date<input id="tDate" type="date" required></label>
+        <button class="btn">Save time</button>
+      </form>
+      <h3>Your team's latest swims</h3><div id="enRecent"></div>
+    </div>
+  </section>
+
+  <section id="v-account" hidden>
+    <div class="head"><div><h2>Your account</h2><p class="mut" id="accInfo"></p></div><button class="btn gh" id="outBtn" data-act="signout" hidden>Sign out</button></div>
+    <div id="accGate"></div>
+    <div class="cols" id="accBody">
+      <form class="f" id="profForm" style="grid-template-columns:minmax(0,1fr)">
+        <h3 style="margin:0">Coach profile</h3>
+        <label>Display name<input id="pName" required maxlength="60" autocomplete="name"></label>
+        <label>Role<select id="pRole"><option>Head coach</option><option>Assistant coach</option><option>Club official</option><option>Team manager</option></select></label>
+        <label>Country<input id="pCountry" list="countries" autocomplete="off"></label>
+        <label>About you (optional)<textarea id="pBio" rows="3" maxlength="300"></textarea></label>
+        <button class="btn" id="pSave">Save profile</button>
+      </form>
+      <div><h3 style="margin-top:0">Your teams</h3><div id="accTeams"></div>
+        <h3>How sign-in works</h3><p class="mut">You sign in with your Google account, so there's no separate password. Other people only see your display name, never your email. What you can change depends on your role: head coaches manage their team and approve coaches, coaches enter results for their team, and visitors can browse everything.</p></div>
+    </div>
+  </section>
+</main>
+
+<datalist id="countries"><option>Switzerland</option><option>France</option><option>Germany</option><option>Italy</option><option>Austria</option><option>Spain</option><option>United Kingdom</option><option>Netherlands</option><option>Belgium</option><option>United States</option><option>Canada</option><option>Australia</option><option>China</option><option>Japan</option><option>Brazil</option><option>South Africa</option><option>Sweden</option><option>Hungary</option><option>Poland</option><option>Ireland</option><option>Portugal</option><option>Denmark</option><option>Norway</option><option>New Zealand</option></datalist>
+<dialog id="dlg"><div class="dh" id="dlgH"><div><h2 id="dlgT"></h2><p id="dlgS"></p></div><button class="btn sm gh" data-act="close">Close</button></div><div class="db" id="dlgB"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STROKES={Free:[50,100,200,400,800,1500],Back:[50,100,200],Breast:[50,100,200],Fly:[50,100,200],IM:[100,200,400]};
+const EVENTS=[];for(const s in STROKES)for(const d of STROKES[s])EVENTS.push(d+' '+s);
+const COURSE={LCM:'Long course',SCM:'Short course',SCY:'Yards'};
+const COLORS=['#0857a8','#0f8b8d','#d1342f','#e07a1f','#7b3fb3','#1f9d55','#c2185b','#1b2b48'];
+const col=c=>COLORS.includes(c)?c:COLORS[0];
+const S={teams:[],swimmers:[],meets:[],times:[],coaches:[],requests:[]};
+let db=null,me=null,claudeName='',email='',admins=new Set(),signIn=()=>toast('Setup needed: see SETUP.md.'),signOut=()=>{},canWrite=false,isAdmin=false,dlgFn=null,curTeam='',pgKey='',bulkKey='',profFilled=false,setFor='',hCo='LCM',mode='bulk';
+const today=new Date().toISOString().slice(0,10);
+
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)};
+const status=m=>{$('#status').textContent=m;$('#status').hidden=!m};
+const fmt=cs=>{const m=Math.floor(cs/6000),s=(cs%6000)/100;return m?m+':'+s.toFixed(2).padStart(5,'0'):s.toFixed(2)};
+const parse=t=>{const m=String(t).trim().match(/^(?:(\d{1,2}):)?(\d{1,2})(?:[.,](\d{1,2}))?$/);if(!m)return null;const mi=+(m[1]||0),se=+m[2],h=m[3]?+m[3].padEnd(2,'0'):0;if(m[1]&&se>59)return null;const v=mi*6000+se*100+h;return v>0?v:null};
+const yearOf=d=>+String(d||'').slice(0,4)||new Date().getFullYear();
+const nm=w=>w?(w.first+' '+w.last):'Unknown swimmer';
+const ini=s=>String(s||'?').trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()||'?';
+const bySw=(a,b)=>(a.last+a.first).localeCompare(b.last+b.first);
+const evSort=(a,b)=>a.course.localeCompare(b.course)||EVENTS.indexOf(a.event)-EVENTS.indexOf(b.event);
+const ix=()=>({T:Object.fromEntries(S.teams.map(x=>[x.id,x])),W:Object.fromEntries(S.swimmers.map(x=>[x.id,x])),M:Object.fromEntries(S.meets.map(x=>[x.id,x]))});
+const ownerOf=t=>t.ownerId||t.createdBy||'';
+const coachesOf=t=>[...new Set([ownerOf(t),...(Array.isArray(t.coachIds)?t.coachIds:[])])].filter(Boolean);
+const isMember=t=>!!me&&coachesOf(t).includes(me);
+const canManage=t=>!!t&&(isAdmin||(!!me&&ownerOf(t)===me));
+const canCoach=t=>!!t&&(isAdmin||isMember(t));
+const myProfile=()=>S.coaches.find(c=>c.id===me);
+const coachName=id=>S.coaches.find(c=>c.id===id)?.name||'Coach';
+const myTeams=()=>S.teams.filter(isMember);
+const coachTeams=()=>(isAdmin?[...S.teams]:myTeams()).sort((a,b)=>a.name.localeCompare(b.name));
+const isPB=t=>!S.times.some(x=>x!==t&&x.swimmerId===t.swimmerId&&x.event===t.event&&x.course===t.course&&(x.cs<t.cs||(x.cs===t.cs&&String(x.date)<String(t.date)))&&String(x.date)<=String(t.date));
+function opts(sel,list){const v=sel.value;sel.innerHTML=list.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('');if(list.some(([a])=>String(a)===v))sel.value=v}
+const act=(a,id,label,cls='del',extra='')=>`<button type="button" class="btn sm ${cls}" data-act="${a}" data-id="${esc(id)}" ${extra}>${label}</button>`;
+const tbl=(heads,rows)=>`<table class="stack"><thead><tr>${heads.map(h=>`<th${h[0]==='#'?' class="n"':''}>${esc(h.replace(/^#/,''))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+function rankOf(t,g,I){const best={};for(const x of S.times){if(x.event!==t.event||x.course!==t.course)continue;const w=I.W[x.swimmerId];if(!w||w.gender!==g)continue;if(!(x.swimmerId in best)||x.cs<best[x.swimmerId])best[x.swimmerId]=x.cs}let r=1;for(const k in best)if(best[k]<t.cs)r++;return r}
+
+/* hero pool, drawn once */
+{let g='<rect width="560" height="330" fill="url(#wa)"/>';for(let i=0;i<8;i++){const y=8+i*39.25;g+=`<rect x="14" y="${y+17}" width="532" height="4" fill="#063f7c" opacity=".35"/><rect x="14" y="${y+15}" width="6" height="8" fill="#063f7c" opacity=".5"/><rect x="540" y="${y+15}" width="6" height="8" fill="#063f7c" opacity=".5"/><text x="4" y="${y+24}" font-family="Barlow Condensed" font-size="13" font-weight="700" fill="#fff" opacity=".8">${i+1}</text>`;if(i>0)g+=`<line x1="0" x2="560" y1="${y}" y2="${y}" stroke="#ffc928" stroke-width="4" stroke-dasharray="10 6"/><line x1="0" x2="560" y1="${y}" y2="${y}" stroke="#e8413a" stroke-width="4" stroke-dasharray="6 26" stroke-dashoffset="-10"/>`}
+const lanes=[[1,60,'a'],[3,120,'b'],[4,170,'c'],[5,90,'a'],[6,140,'b']];for(const [l,x,c] of lanes){const y=8+l*39.25+19;g+=`<g class="sw ${c}"><path d="M${x-70} ${y} q20 -7 40 0 t30 0" stroke="#fff" stroke-opacity=".45" stroke-width="2" fill="none"/><ellipse cx="${x-12}" cy="${y}" rx="14" ry="5" fill="#0b2238" opacity=".35"/><circle cx="${x}" cy="${y}" r="6" fill="${['#ffc928','#e8413a','#fff'][l%3]}"/></g>`}
+g+='<rect width="560" height="330" fill="url(#sh)"/>';$('#poolG').innerHTML=g}
+for(const id of ['mCol','xCol'])$('#'+id).innerHTML=COLORS.map((c,i)=>`<label><input type="radio" name="${id}" value="${c}" ${i?'':'checked'} aria-label="Colour ${i+1}"><span style="background:${c}"></span></label>`).join('');
+const colVal=id=>col(($(`input[name=${id}]:checked`)||{}).value);
+
+function render(){
+  const I=ix();
+  renderChrome(I);renderSelects(I);renderHome(I);renderRank(I);renderTeams(I);renderSwimmers(I);renderMeets(I);renderMyTeam(I);renderEnter(I);renderAccount(I);
+  if(dlgFn&&!(dlg.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')))dlgFn();
+}
+
+function renderChrome(){
+  const p=myProfile();
+  $('#acAv').textContent=me?ini(p?.name||claudeName||'You'):'?';
+  $('#acName').textContent=me?(p?.name||claudeName||'Your account'):'Not signed in';$('#acct').hidden=!me;$('#gBtn').hidden=!!me||!db;$('#outBtn').hidden=!me;
+  $('#acRole').textContent=!me?'':isAdmin?'Site admin':myTeams().some(t=>ownerOf(t)===me)?'Head coach':myTeams().length?'Coach':p?'Coach · no team yet':canWrite?'Visitor':'View only';
+  const o=$('#onb');
+  if(db&&canWrite&&!p){o.hidden=false;o.innerHTML='Welcome! <a href="#account">Create your coach profile</a> to start adding your team.'}
+  else if(db&&canWrite&&p&&!myTeams().length&&!isAdmin){o.hidden=false;o.innerHTML='Next step: <a href="#my-team">create or join a team</a>.'}
+  else o.hidden=true;
+  $('#heroCta').textContent=myTeams().length?'Go to my team':'Set up your team';
+}
+
+function renderSelects(I){
+  const all=[...S.teams].sort((a,b)=>a.name.localeCompare(b.name)).map(t=>[t.id,t.name+(t.country?' ('+t.country+')':'')]);
+  const mine=coachTeams().map(t=>[t.id,t.name]);
+  opts($('#swF'),[['','All teams'],...all]);
+  for(const id of ['tTeam','bTeam'])opts($('#'+id),mine.length?mine:[['','No team yet']]);
+  const pend=new Set(S.requests.filter(r=>r.coachId===me).map(r=>r.teamId));
+  opts($('#jTeam'),[['','Choose a team…'],...S.teams.filter(t=>!isMember(t)&&!pend.has(t.id)).sort((a,b)=>a.name.localeCompare(b.name)).map(t=>[t.id,t.name+(t.country?' ('+t.country+')':'')])]);
+  const tid=$('#tTeam').value;
+  opts($('#tSw'),[['','Choose swimmer…'],...S.swimmers.filter(w=>w.teamId===tid).sort(bySw).map(w=>[w.id,nm(w)+' · '+w.birthYear])]);
+  const ms=[['','No meet'],...[...S.meets].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(m=>[m.id,m.date+' · '+m.name])];
+  $$('.meetSel').forEach(s=>opts(s,ms));
+  opts($('#fCt'),[['','All countries'],...[...new Set(S.teams.map(t=>t.country).filter(Boolean))].sort().map(c=>[c,c])]);
+  opts($('#fYr'),[['','All time'],...[...new Set(S.times.map(t=>String(t.date||'').slice(0,4)).filter(Boolean))].sort().reverse().map(y=>[y,y])]);
+  const ct=coachTeams();if(!ct.some(t=>t.id===curTeam))curTeam=ct[0]?.id||'';
+  opts($('#mtSel'),ct.map(t=>[t.id,t.name]));$('#mtSel').value=curTeam;$('#mtSelL').hidden=ct.length<2;
+}
+
+function swimLine(t,I,showTeam=true){const w=I.W[t.swimmerId],tm=I.T[w?.teamId];return `<div class="li" style="cursor:pointer" data-sw="${esc(t.swimmerId)}" tabindex="0"><div><b>${esc(nm(w))}</b> ${isPB(t)?'<span class="badge pb">PB</span>':''}<br><span class="mut">${esc(t.event)} · ${esc(COURSE[t.course])}${showTeam&&tm?' · '+esc(tm.name):''} · ${esc(t.date)}</span></div><div class="tm">${fmt(t.cs)}</div></div>`}
+
+function renderHome(I){
+  const st=[[S.teams.length,'teams'],[S.swimmers.length,'swimmers'],[S.times.length,'swims recorded'],[S.meets.length,'meets']];
+  $('#hStats').innerHTML=st.map(([n,l])=>`<div class="stat"><b>${n.toLocaleString()}</b><span class="mut">${l}</span></div>`).join('');
+  if(db&&canWrite&&!(myTeams().length&&S.swimmers.some(w=>isMember(I.T[w.teamId]||{})))){
+    const p=!!myProfile(),t=myTeams().length>0,sw=S.swimmers.some(w=>isMember(I.T[w.teamId]||{})),tm=S.times.some(x=>isMember(I.T[x.teamId]||{}));
+    const s=[[p,'Create your coach profile','#account'],[t,'Create or join a team','#my-team'],[sw,'Add swimmers to your roster','#my-team'],[tm,'Enter your first results','#enter']];
+    $('#hSteps').innerHTML=`<h3>Get your team on SwimRank</h3><ol class="steps">${s.map(([d,l,h],i)=>`<li class="${d?'done':''}"><i>${d?'✓':i+1}</i><span>${d?l:`<a href="${h}">${l}</a>`}</span></li>`).join('')}</ol>`;
+  }else $('#hSteps').innerHTML='';
+  $$('#hCo button').forEach(b=>b.classList.toggle('on',b.dataset.co===hCo));
+  const evs=['50 Free','100 Free','100 Back','100 Breast','100 Fly','200 IM'],best={};
+  for(const t of S.times){if(t.course!==hCo||!evs.includes(t.event))continue;const w=I.W[t.swimmerId];if(!w)continue;const k=w.gender+t.event;if(!best[k]||t.cs<best[k].cs)best[k]=t}
+  const cell=t=>t?`<a href="#" data-sw="${esc(t.swimmerId)}"><b class="tm">${fmt(t.cs)}</b></a><br><span class="mut">${esc(nm(I.W[t.swimmerId]))}</span>`:'<span class="mut">—</span>';
+  $('#hLead').innerHTML=Object.keys(best).length?tbl(['Event','Women','Men'],evs.map(e=>`<tr><td><b>${e}</b></td><td>${cell(best['F'+e])}</td><td>${cell(best['M'+e])}</td></tr>`).join('')):'<div class="empty">No times in this course yet.</div>';
+  const lat=[...S.times].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,8);
+  $('#hLatest').innerHTML=lat.length?`<div class="list">${lat.map(t=>swimLine(t,I)).join('')}</div>`:'<div class="empty">Results appear here as coaches enter them.</div>';
+}
+
+function renderRank(I){
+  const ev=$('#fEv').value,co=$('#fCo').value,ge=$('#fGe').value,ag=$('#fAg').value,ct=$('#fCt').value,yr=$('#fYr').value,q=$('#fQ').value.trim().toLowerCase();
+  const [a0,a1]=ag?ag.split('-').map(Number):[0,999],best={};
+  for(const t of S.times){
+    if(t.event!==ev||t.course!==co||(yr&&!String(t.date||'').startsWith(yr)))continue;
+    const w=I.W[t.swimmerId];if(!w||(ge&&w.gender!==ge))continue;
+    const age=yearOf(t.date)-(+w.birthYear||0);if(ag&&(age<a0||age>a1))continue;
+    if(ct&&I.T[w.teamId]?.country!==ct)continue;
+    const b=best[w.id];if(!b||t.cs<b.cs||(t.cs===b.cs&&String(t.date)<String(b.date)))best[w.id]=t;
+  }
+  let r=0,prev=null;
+  let rows=Object.values(best).sort((a,b)=>a.cs-b.cs||String(a.date).localeCompare(String(b.date))).map((t,i)=>{if(t.cs!==prev){r=i+1;prev=t.cs}return{t,r}});
+  if(q)rows=rows.filter(({t})=>{const w=I.W[t.swimmerId];return(nm(w)+' '+(I.T[w.teamId]?.name||'')).toLowerCase().includes(q)});
+  $('#rkTitle').textContent=(ge==='F'?"Women's ":ge==='M'?"Men's ":'')+ev+' · '+COURSE[co];
+  $('#rkSub').textContent=rows.length?`${rows.length} swimmer${rows.length>1?'s':''} ranked · best time per swimmer${yr?' in '+yr:''}`:'';
+  if(!rows.length){$('#rkPod').innerHTML='';$('#rkOut').innerHTML=`<div class="empty" style="margin-top:18px">No times for this event and filter yet.</div>`;return}
+  const lead=rows[0].t.cs,pc=['#d6a520','#a8b6c2','#c27a48'];
+  $('#rkPod').innerHTML=`<div class="podium">${rows.slice(0,3).map(({t,r},i)=>{const w=I.W[t.swimmerId];return `<button class="pod" style="--c:${pc[Math.min(r,3)-1]}" data-sw="${esc(w.id)}"><div class="pl">${['1st','2nd','3rd'][Math.min(r,3)-1]}</div><div class="tt">${fmt(t.cs)}</div><b>${esc(nm(w))}</b><br><span style="color:#a9c3dc">${esc(I.T[w.teamId]?.name||'')}</span></button>`}).join('')}</div>`;
+  $('#rkOut').innerHTML=tbl(['Rank','Swimmer','Team','#Time','#Behind','Meet'],rows.slice(0,500).map(({t,r})=>{const w=I.W[t.swimmerId],tm=I.T[w.teamId]||{},m=I.M[t.meetId];
+    return `<tr class="row p${r}" tabindex="0" data-sw="${esc(w.id)}"><td class="rk">${r}</td><td><b>${esc(nm(w))}</b><br><span class="mut">${w.gender==='F'?'F':'M'} · ${esc(w.birthYear)}</span></td><td>${esc(tm.name||'—')}<br><span class="mut">${esc(tm.country||'')}</span></td><td class="n tm">${fmt(t.cs)}</td><td class="n mut">${t.cs===lead?'':'+'+fmt(t.cs-lead)}</td><td>${esc(m?.name||'')}<br><span class="mut">${esc(t.date)}</span></td></tr>`}).join(''));
+}
+
+function renderTeams(){
+  const q=$('#tmQ').value.trim().toLowerCase(),sw={},tc={};for(const w of S.swimmers)sw[w.teamId]=(sw[w.teamId]||0)+1;for(const t of S.times)tc[t.teamId]=(tc[t.teamId]||0)+1;
+  const list=[...S.teams].filter(t=>!q||[t.name,t.city,t.country].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  $('#tmOut').innerHTML=list.length?list.map(t=>`<button class="card" style="--c:${col(t.color)}" data-team="${esc(t.id)}"><h3>${esc(t.name)} ${isMember(t)?'<span class="badge">Your team</span>':''}</h3><p class="mut">${esc([t.city,t.country].filter(Boolean).join(', '))}</p><p>${sw[t.id]||0} swimmers · ${tc[t.id]||0} swims</p><p class="mut">Head coach: ${esc(coachName(ownerOf(t)))}</p></button>`).join(''):`<div class="empty">${S.teams.length?'No team matches.':'No teams yet. <a href="#my-team">Create the first one</a>.'}</div>`;
+}
+
+function renderSwimmers(I){
+  const q=$('#swQ').value.trim().toLowerCase(),f=$('#swF').value,g=$('#swG').value,n={};for(const t of S.times)n[t.swimmerId]=(n[t.swimmerId]||0)+1;
+  const list=S.swimmers.filter(w=>(!f||w.teamId===f)&&(!g||w.gender===g)&&(!q||nm(w).toLowerCase().includes(q))).sort(bySw);
+  $('#swOut').innerHTML=list.length?tbl(['Swimmer','Team','Gender','#Born','#Swims'],list.map(w=>`<tr class="row" tabindex="0" data-sw="${esc(w.id)}"><td><b>${esc(nm(w))}</b></td><td>${esc(I.T[w.teamId]?.name||'—')}</td><td>${w.gender==='F'?'Female':'Male'}</td><td class="n">${esc(w.birthYear)}</td><td class="n">${n[w.id]||0}</td></tr>`).join('')):`<div class="empty">${S.swimmers.length?'No swimmer matches.':'No swimmers yet.'}</div>`;
+}
+
+function renderMeets(){
+  const n={};for(const t of S.times)if(t.meetId)n[t.meetId]=(n[t.meetId]||0)+1;
+  $('#meForm').hidden=!(canWrite&&myProfile());
+  const list=[...S.meets].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  $('#meOut').innerHTML=list.length?tbl(['Date','Meet','Location','Course','#Results'],list.map(m=>`<tr class="row" tabindex="0" data-meet="${esc(m.id)}"><td>${esc(m.date)}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.location||'')}</td><td>${esc(COURSE[m.course]||'')}</td><td class="n">${n[m.id]||0}</td></tr>`).join('')):'<div class="empty">No meets yet.</div>';
+}
+
+function gate(){if(!db)return 'This site still needs its Firebase setup (see SETUP.md).';if(!me)return 'signin';if(!myProfile())return 'first';return ''}
+function gateHtml(g){if(g==='signin')return '<div class="empty"><p>Sign in to create your coach profile and manage your team.</p><button class="btn y" data-act="signin">Sign in with Google</button></div>';return g==='first'?'<div class="empty">Create your <a href="#account">coach profile</a> first. It takes ten seconds.</div>':`<div class="empty">${esc(g)}</div>`}
+
+function renderMyTeam(I){
+  const g=gate();$('#mtGate').innerHTML=g?gateHtml(g):'';
+  const ct=coachTeams();$('#mtNone').hidden=!!g||ct.length>0;$('#mtMain').hidden=!!g||!ct.length;
+  const mr=S.requests.filter(r=>r.coachId===me);
+  $('#myReqs').innerHTML=mr.length?`<p class="mut">Waiting for approval:</p><div class="list">${mr.map(r=>`<div class="li"><span>${esc(I.T[r.teamId]?.name||'Team')}</span>${act('cancelReq',r.id,'Cancel','gh')}</div>`).join('')}</div>`:'';
+  const t=I.T[curTeam];if(g||!t)return;
+  const roster=S.swimmers.filter(w=>w.teamId===t.id).sort(bySw),ids=new Set(roster.map(w=>w.id)),ts=S.times.filter(x=>ids.has(x.swimmerId));
+  const own=canManage(t);
+  $('#mtHead').innerHTML=`<h2 style="border-left:8px solid ${col(t.color)};padding-left:12px">${esc(t.name)}</h2><p class="mut">${esc([t.city,t.country].filter(Boolean).join(', '))} · ${own?'You manage this team':'You coach this team'}</p>`;
+  const yr=String(new Date().getFullYear()),pbs=ts.filter(x=>String(x.date).startsWith(yr)&&isPB(x)).length;
+  $('#mtStats').innerHTML=[[roster.length,'swimmers'],[ts.length,'swims'],[pbs,'PBs this year'],[coachesOf(t).length,'coaches']].map(([n,l])=>`<div class="stat"><b>${n}</b><span class="mut">${l}</span></div>`).join('');
+  const n={};for(const x of ts)n[x.swimmerId]=(n[x.swimmerId]||0)+1;
+  $('#mtRoster').innerHTML=roster.length?tbl(['Swimmer','Gender','#Born','#Swims',''],roster.map(w=>`<tr><td><a href="#" data-sw="${esc(w.id)}"><b>${esc(nm(w))}</b></a></td><td>${w.gender==='F'?'Female':'Male'}</td><td class="n">${esc(w.birthYear)}</td><td class="n">${n[w.id]||0}</td><td class="n">${act('delSwimmer',w.id,'Remove')}</td></tr>`).join('')):'<div class="empty">No swimmers yet. Add your first one above.</div>';
+  const reqs=S.requests.filter(r=>r.teamId===t.id);
+  $('#mtCoaches').innerHTML=`<div class="list">${coachesOf(t).map(id=>{const head=id===ownerOf(t);return `<div class="li"><div style="display:flex;gap:10px;align-items:center"><div class="av" style="background:${col(t.color)};color:#fff">${esc(ini(coachName(id)))}</div><div><b>${esc(coachName(id))}</b>${id===me?' <span class="mut">(you)</span>':''}<br>${head?'<span class="badge hc">Head coach</span>':'<span class="badge">Coach</span>'}</div></div><div class="row-btns">${own&&!head?act('makeHead',id,'Make head coach','gh')+act('removeCoach',id,'Remove'):''}${!head&&id===me?act('leave',t.id,'Leave team'):''}</div></div>`}).join('')}</div>`
+    +(own&&reqs.length?`<h3>Join requests</h3><div class="list">${reqs.map(r=>`<div class="li"><span><b>${esc(coachName(r.coachId))}</b> wants to coach this team</span><div class="row-btns">${act('approve',r.id,'Approve','')}${act('decline',r.id,'Decline')}</div></div>`).join('')}</div>`:'')
+    +(own?'':`<p class="mut" style="margin-top:10px">Only the head coach can approve new coaches or change team settings.</p>`);
+  $('#mtSetW').hidden=!own;
+  if(own&&setFor!==t.id){setFor=t.id;$('#xName').value=t.name||'';$('#xCity').value=t.city||'';$('#xCountry').value=t.country||'';const r=$(`input[name=xCol][value="${col(t.color)}"]`);if(r)r.checked=true}
+  $('#mtDel').innerHTML=own&&!roster.length?act('delTeam',t.id,'Delete team'):'';
+  const rec={};for(const x of ts){const w=I.W[x.swimmerId],k=w.gender+'|'+x.course+'|'+x.event;if(!rec[k]||x.cs<rec[k].cs)rec[k]=x}
+  const recs=Object.entries(rec).sort((a,b)=>a[0][0].localeCompare(b[0][0])||evSort(a[1],b[1]));
+  $('#mtRec').innerHTML=recs.length?tbl(['Event','Course','#Time','Holder','Date'],recs.map(([k,x])=>`<tr><td><b>${k[0]==='F'?"Women's":"Men's"} ${esc(x.event)}</b></td><td>${esc(COURSE[x.course])}</td><td class="n tm">${fmt(x.cs)}</td><td>${esc(nm(I.W[x.swimmerId]))}</td><td>${esc(x.date)}</td></tr>`).join('')):'<div class="empty">Team records appear once results are in.</div>';
+}
+
+function renderEnter(I){
+  let g=gate();if(!g&&!coachTeams().length)g='You need a team before entering results. Go to My team to create or join one.';
+  $('#enGate').innerHTML=g?gateHtml(g):'';$('#enBody').hidden=!!g;if(g)return;
+  $$('#enMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));$('#bulkForm').hidden=mode!=='bulk';$('#timeForm').hidden=mode!=='one';
+  const tid=$('#bTeam').value,ev=$('#bEv').value,co=$('#bCo').value,ge=$('#bGe').value;
+  const roster=S.swimmers.filter(w=>w.teamId===tid&&(!ge||w.gender===ge)).sort(bySw);
+  const key=[tid,ev,co,ge,roster.map(w=>w.id).join(',')].join('|');
+  if(key!==bulkKey){
+    const keep={};$$('#bulkRows input[data-w]').forEach(i=>keep[i.dataset.w]=i.value);bulkKey=key;
+    $('#bulkRows').innerHTML=roster.length?tbl(['Swimmer','#Current PB','Time'],roster.map(w=>{const pb=S.times.filter(x=>x.swimmerId===w.id&&x.event===ev&&x.course===co).reduce((m,x)=>!m||x.cs<m?x.cs:m,0);return `<tr><td><b>${esc(nm(w))}</b> <span class="mut">${w.gender} · ${esc(w.birthYear)}</span></td><td class="n mut">${pb?fmt(pb):'—'}</td><td style="width:160px"><input data-w="${esc(w.id)}" inputmode="decimal" autocomplete="off" placeholder="—" value="${esc(keep[w.id]||'')}" aria-label="Time for ${esc(nm(w))}"></td></tr>`}).join('')):'<div class="empty">No swimmers on this team yet. Add them in My team.</div>';
+  }
+  const mine=new Set(coachTeams().map(t=>t.id));
+  const lat=[...S.times].filter(t=>mine.has(t.teamId)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,15);
+  $('#enRecent').innerHTML=lat.length?tbl(['Date','Swimmer','Event','#Time',''],lat.map(t=>`<tr><td>${esc(t.date)}</td><td><a href="#" data-sw="${esc(t.swimmerId)}">${esc(nm(I.W[t.swimmerId]))}</a> ${isPB(t)?'<span class="badge pb">PB</span>':''}</td><td>${esc(t.event)} · ${esc(COURSE[t.course])}</td><td class="n tm">${fmt(t.cs)}</td><td class="n">${act('delTime',t.id,'Delete')}</td></tr>`).join('')):'<div class="empty">No swims entered yet.</div>';
+}
+
+function renderAccount(){
+  const p=myProfile();
+  $('#accInfo').textContent=!me?'Not signed in':`Signed in with Google as ${claudeName||'you'}${email?' ('+email+')':''}${isAdmin?' · Site admin (can manage every team)':''}`;
+  $('#accGate').innerHTML=!me?gateHtml(gate()):'';$('#accBody').hidden=!me;
+  $$('#profForm input,#profForm select,#profForm textarea,#profForm button').forEach(x=>x.disabled=!canWrite);
+  if(!profFilled&&me&&(p||claudeName)){profFilled=true;$('#pName').value=p?.name||claudeName;if(p){$('#pRole').value=p.role||'Head coach';$('#pCountry').value=p.country||'';$('#pBio').value=p.bio||''}}
+  $('#pSave').textContent=p?'Save profile':'Create profile';
+  const mt=myTeams();
+  $('#accTeams').innerHTML=mt.length?`<div class="list">${mt.map(t=>`<div class="li"><span><b>${esc(t.name)}</b><br><span class="mut">${ownerOf(t)===me?'Head coach':'Coach'}</span></span><a class="btn sm gh" href="#my-team" data-cur="${esc(t.id)}">Open</a></div>`).join('')}</div>`:'<p class="mut">You\'re not on a team yet. <a href="#my-team">Create or join one</a>.</p>';
+}
+
+/* detail sheets */
+const dlg=$('#dlg');
+function openDlg(fn){dlgFn=fn;fn();if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+dlg.addEventListener('close',()=>{dlgFn=null;pgRO.disconnect()});
+const setDlg=(t,s,b,c)=>{$('#dlgT').textContent=t;$('#dlgS').textContent=s;$('#dlgB').innerHTML=b;$('#dlgH').style.setProperty('--c',col(c))};
+
+let pgData=[];
+const pgRO=new ResizeObserver(()=>drawPg());
+function drawPg(){
+  const s=document.getElementById('pg');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W||!H||pgData.length<2){s.innerHTML='';return}
+  const narrow=W<520,pl=narrow?50:64,pr=18,pt=18,pb=30,d=pgData;
+  const xs=d.map(p=>Date.parse(p.date)||0),x0=Math.min(...xs),x1=Math.max(...xs);
+  const ys=d.map(p=>p.cs),pad=Math.max(20,(Math.max(...ys)-Math.min(...ys))*.15),lo=Math.min(...ys)-pad,hi=Math.max(...ys)+pad;
+  const X=v=>pl+(x1===x0?.5:(v-x0)/(x1-x0))*(W-pl-pr),Y=v=>pt+(v-lo)/(hi-lo)*(H-pt-pb);
+  let g='';for(let i=0;i<=(narrow?2:3);i++){const v=lo+(hi-lo)*i/(narrow?2:3),y=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-8}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mut)">${fmt(Math.round(v))}</text>`}
+  const best=Math.min(...ys);
+  g+=`<polyline points="${d.map((p,i)=>X(xs[i])+','+Y(p.cs)).join(' ')}" fill="none" stroke="var(--pool)" stroke-width="2.5"/>`;
+  g+=d.map((p,i)=>`<circle cx="${X(xs[i])}" cy="${Y(p.cs)}" r="${p.cs===best?7:4.5}" fill="${p.cs===best?'#ffc928':'var(--pool)'}" stroke="var(--card)" stroke-width="2"><title>${esc(p.date)} · ${fmt(p.cs)}</title></circle>`).join('');
+  g+=`<text x="${pl}" y="${H-8}" font-size="12" fill="var(--mut)">${esc(d[0].date)}</text><text x="${W-pr}" y="${H-8}" text-anchor="end" font-size="12" fill="var(--mut)">${esc(d[d.length-1].date)}</text>`;
+  s.innerHTML=g;
+}
+
+function showSwimmer(id){
+  const I=ix(),w=I.W[id];if(!w){dlg.close();return}const tm=I.T[w.teamId],edit=canWrite&&canCoach(tm);
+  const ts=S.times.filter(t=>t.swimmerId===id),pb={},cnt={};
+  for(const t of ts){const k=t.course+'|'+t.event;cnt[k]=(cnt[k]||0)+1;if(!pb[k]||t.cs<pb[k].cs)pb[k]=t}
+  const pbs=Object.values(pb).sort(evSort),hist=[...ts].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const pgOpts=Object.keys(cnt).filter(k=>cnt[k]>1);if(!pgOpts.includes(pgKey))pgKey=pgOpts[0]||'';
+  pgData=ts.filter(t=>t.course+'|'+t.event===pgKey).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  setDlg(nm(w),`${tm?.name||'No team'} · ${w.gender==='F'?'Female':'Male'} · born ${w.birthYear}`,
+    (pbs.length?`<h3>Personal bests</h3>${tbl(['Event','Course','#Time','#World rank','Date'],pbs.map(t=>`<tr><td><b>${esc(t.event)}</b></td><td>${esc(COURSE[t.course])}</td><td class="n tm">${fmt(t.cs)}</td><td class="n">#${rankOf(t,w.gender,I)}</td><td>${esc(t.date)}</td></tr>`).join(''))}`
+    +(pgOpts.length?`<div class="head" style="margin:26px 0 10px"><h3 style="margin:0">Progression</h3><select id="pgSel" style="width:auto">${pgOpts.map(k=>{const [c,e]=k.split('|');return `<option value="${esc(k)}" ${k===pgKey?'selected':''}>${esc(e)} · ${esc(COURSE[c])}</option>`}).join('')}</select></div><div class="fig"><svg id="pg" role="img" aria-label="Times over time; higher is faster"></svg></div><p class="mut" style="font-size:13px">Higher on the chart is faster. The yellow dot is the personal best.</p>`:'')
+    +`<h3>All swims</h3>${tbl(['Date','Event','Course','#Time','Meet',''],hist.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.event)} ${isPB(t)?'<span class="badge pb">PB</span>':''}</td><td>${esc(COURSE[t.course])}</td><td class="n tm">${fmt(t.cs)}</td><td>${esc(I.M[t.meetId]?.name||'')}</td><td class="n">${edit?act('delTime',t.id,'Delete'):''}</td></tr>`).join(''))}`:'<div class="empty" style="margin-top:16px">No times recorded yet.</div>')
+    +(edit?`<h3>Edit swimmer</h3><form class="f" id="edSw" data-id="${esc(id)}"><label>First name<input id="dFirst" required value="${esc(w.first)}"></label><label>Last name<input id="dLast" required value="${esc(w.last)}"></label><label>Gender<select id="dGe"><option value="F" ${w.gender==='F'?'selected':''}>Female</option><option value="M" ${w.gender==='M'?'selected':''}>Male</option></select></label><label>Birth year<input id="dBy" type="number" required value="${esc(w.birthYear)}"></label><button class="btn">Save</button><div class="full">${act('delSwimmer',id,'Delete swimmer and all their swims')}</div></form>`:''),tm?.color);
+  pgRO.disconnect();const s=document.getElementById('pg');if(s){pgRO.observe(s);drawPg()}
+}
+
+function showTeam(id){
+  const I=ix(),t=I.T[id];if(!t){dlg.close();return}
+  const roster=S.swimmers.filter(w=>w.teamId===id).sort(bySw),ids=new Set(roster.map(w=>w.id)),rec={};
+  for(const x of S.times){if(!ids.has(x.swimmerId))continue;const w=I.W[x.swimmerId],k=w.gender+'|'+x.course+'|'+x.event;if(!rec[k]||x.cs<rec[k].cs)rec[k]=x}
+  const recs=Object.entries(rec).sort((a,b)=>a[0][0].localeCompare(b[0][0])||evSort(a[1],b[1]));
+  const pend=S.requests.some(r=>r.teamId===id&&r.coachId===me);
+  let join='';if(db&&canWrite&&myProfile()&&!isMember(t))join=pend?'<p class="mut">Your join request is waiting for the head coach.</p>':`<p>${act('requestJoin',id,'Ask to join as a coach','')}</p>`;
+  if(isMember(t))join=`<p><a class="btn sm" href="#my-team" data-cur="${esc(id)}">Manage in My team</a></p>`;
+  setDlg(t.name,[t.city,t.country].filter(Boolean).join(', ')+` · ${roster.length} swimmers · head coach ${coachName(ownerOf(t))}`,
+    join+`<h3>Roster</h3>`+(roster.length?tbl(['Swimmer','Gender','#Born'],roster.map(w=>`<tr class="row" tabindex="0" data-sw="${esc(w.id)}"><td><b>${esc(nm(w))}</b></td><td>${w.gender==='F'?'Female':'Male'}</td><td class="n">${esc(w.birthYear)}</td></tr>`).join('')):'<div class="empty">No swimmers yet.</div>')
+    +(recs.length?`<h3>Team records</h3>${tbl(['Event','Course','#Time','Holder'],recs.map(([k,x])=>`<tr><td><b>${k[0]==='F'?"Women's":"Men's"} ${esc(x.event)}</b></td><td>${esc(COURSE[x.course])}</td><td class="n tm">${fmt(x.cs)}</td><td>${esc(nm(I.W[x.swimmerId]))}</td></tr>`).join(''))}`:'')
+    +`<h3>Coaches</h3><p>${coachesOf(t).map(c=>esc(coachName(c))+(c===ownerOf(t)?' (head coach)':'')).join(', ')}</p>`,t.color);
+}
+
+function showMeet(id){
+  const I=ix(),m=I.M[id];if(!m){dlg.close();return}
+  const res=S.times.filter(t=>t.meetId===id),g={};
+  for(const t of res){const w=I.W[t.swimmerId];const k=(w?.gender||'?')+'|'+t.course+'|'+t.event;(g[k]=g[k]||[]).push(t)}
+  const keys=Object.keys(g).sort((a,b)=>a[0].localeCompare(b[0])||evSort(g[a][0],g[b][0]));
+  setDlg(m.name,[m.date,m.location,COURSE[m.course]].filter(Boolean).join(' · '),
+    (keys.length?keys.map(k=>`<h3>${k[0]==='F'?"Women's":"Men's"} ${esc(g[k][0].event)} <span class="mut">${esc(COURSE[g[k][0].course])}</span></h3>${tbl(['Place','Swimmer','Team','#Time'],g[k].sort((a,b)=>a.cs-b.cs).map((t,i)=>`<tr class="row p${i+1}" tabindex="0" data-sw="${esc(t.swimmerId)}"><td class="rk">${i+1}</td><td><b>${esc(nm(I.W[t.swimmerId]))}</b> ${isPB(t)?'<span class="badge pb">PB</span>':''}</td><td>${esc(I.T[t.teamId]?.name||'')}</td><td class="n tm">${fmt(t.cs)}</td></tr>`).join(''))}`).join(''):'<div class="empty" style="margin-top:16px">No results entered for this meet yet.</div>')
+    +(canWrite&&(isAdmin||m.createdBy===me)&&!res.length?`<p style="margin-top:20px">${act('delMeet',id,'Delete meet')}</p>`:''));
+}
+
+/* writes */
+function fail(e){
+  if(e?.code==='permission-denied')toast("You don't have permission to do that.");
+  else if(e?.code==='resource-exhausted')toast('The database is full. Remove old entries before adding more.');
+  else toast("Couldn't save. Please try again.");
+}
+async function run(fn,ok){if(!db||!me){toast('Sign in with Google first.');return false}try{const r=await fn();if(ok)toast(ok);return r||true}catch(e){fail(e);return false}}
+const C=n=>db.collection(n);
+const stamp=d=>({...d,createdBy:me||'',createdAt:Date.now()});
+const val=id=>$('#'+id).value.trim();
+const teamById=id=>S.teams.find(t=>t.id===id);
+
+const ACT={
+  signin:()=>signIn(),
+  signout:()=>signOut(),
+  async approve(id){const r=S.requests.find(x=>x.id===id),t=r&&teamById(r.teamId);if(!canManage(t))return;await run(async()=>{await C('teams').doc(t.id).update({coachIds:[...new Set([...coachesOf(t),r.coachId])]});await C('requests').doc(id).delete()},'Coach added')},
+  decline:id=>run(()=>C('requests').doc(id).delete(),'Request declined'),
+  cancelReq:id=>run(()=>C('requests').doc(id).delete(),'Request cancelled'),
+  async requestJoin(id){if(S.requests.some(r=>r.teamId===id&&r.coachId===me))return;await run(()=>C('requests').add(stamp({teamId:id,coachId:me})),'Request sent to the head coach')},
+  removeCoach(id){const t=teamById(curTeam);if(!canManage(t))return;return run(()=>C('teams').doc(t.id).update({coachIds:coachesOf(t).filter(x=>x!==id)}),'Coach removed')},
+  makeHead(id){const t=teamById(curTeam);if(!canManage(t))return;return run(()=>C('teams').doc(t.id).update({ownerId:id,coachIds:[...new Set([...coachesOf(t),id])]}),'Head coach changed')},
+  leave(id){const t=teamById(id);if(!t||ownerOf(t)===me)return;return run(()=>C('teams').doc(id).update({coachIds:coachesOf(t).filter(x=>x!==me)}),'You left the team')},
+  delTeam(id){if(S.swimmers.some(w=>w.teamId===id))return toast('Remove the swimmers first.');return run(async()=>{for(const r of S.requests.filter(r=>r.teamId===id))await C('requests').doc(r.id).delete();await C('teams').doc(id).delete()},'Team deleted')},
+  delSwimmer(id){return run(async()=>{for(const t of S.times.filter(t=>t.swimmerId===id))await C('times').doc(t.id).delete();await C('swimmers').doc(id).delete()},'Swimmer deleted')},
+  delTime:id=>run(()=>C('times').doc(id).delete(),'Swim deleted'),
+  delMeet:id=>run(()=>C('meets').doc(id).delete(),'Meet deleted'),
+};
+const CONFIRM=new Set(['decline','removeCoach','makeHead','leave','delTeam','delSwimmer','delTime','delMeet']);
+
+$('#profForm').addEventListener('submit',async e=>{e.preventDefault();if(!me)return;const p=myProfile();
+  await run(()=>C('coaches').doc(me).set({name:val('pName').slice(0,60),role:$('#pRole').value,country:val('pCountry'),bio:val('pBio').slice(0,300),createdAt:p?.createdAt||Date.now(),updatedAt:Date.now()}),p?'Profile saved':'Profile created. Now set up your team.');
+  if(!p&&!myTeams().length)location.hash='my-team'});
+$('#tmForm').addEventListener('submit',async e=>{e.preventDefault();const name=val('mName'),country=val('mCountry');
+  if(S.teams.some(t=>t.name.toLowerCase()===name.toLowerCase()&&String(t.country).toLowerCase()===country.toLowerCase()))return toast('That team already exists. Ask to join it instead.');
+  const ref=await run(()=>C('teams').add(stamp({name,city:val('mCity'),country,color:colVal('mCol'),ownerId:me,coachIds:[me]})),'Team created. You are its head coach.');
+  if(ref&&ref.id){curTeam=ref.id;e.target.reset()}});
+$('#joinForm').addEventListener('submit',e=>{e.preventDefault();const id=$('#jTeam').value;if(!id)return toast('Choose a team.');ACT.requestJoin(id)});
+$('#setForm').addEventListener('submit',e=>{e.preventDefault();const t=teamById(curTeam);if(!canManage(t))return;run(()=>C('teams').doc(t.id).update({name:val('xName'),city:val('xCity'),country:val('xCountry'),color:colVal('xCol')}),'Team updated')});
+$('#swForm').addEventListener('submit',async e=>{e.preventDefault();const t=teamById(curTeam);if(!canCoach(t))return;const first=val('sFirst'),last=val('sLast'),birthYear=+val('sBy');
+  if(!(birthYear>=1920&&birthYear<=new Date().getFullYear()))return toast('Check the birth year.');
+  if(S.swimmers.some(w=>w.teamId===t.id&&nm(w).toLowerCase()===(first+' '+last).toLowerCase()&&w.birthYear===birthYear))return toast('That swimmer is already on the team.');
+  if(await run(()=>C('swimmers').add(stamp({teamId:t.id,first,last,gender:$('#sGe').value,birthYear})),first+' added')){$('#sFirst').value='';$('#sLast').value='';$('#sBy').value='';$('#sFirst').focus()}});
+$('#meForm').addEventListener('submit',async e=>{e.preventDefault();if(await run(()=>C('meets').add(stamp({name:val('eName'),date:val('eDate'),location:val('eLoc'),course:$('#eCo').value})),'Meet created'))e.target.reset()});
+async function saveTime(w,ev,co,cs,date,meetId){const prev=S.times.filter(x=>x.swimmerId===w.id&&x.event===ev&&x.course===co).reduce((m,x)=>!m||x.cs<m?x.cs:m,0);
+  await C('times').add(stamp({swimmerId:w.id,teamId:w.teamId,event:ev,course:co,cs,date,meetId}));return !prev||cs<prev}
+$('#timeForm').addEventListener('submit',async e=>{e.preventDefault();const w=S.swimmers.find(x=>x.id===val('tSw')),cs=parse(val('tTime')),date=val('tDate');
+  if(!w||!canCoach(teamById(w.teamId)))return toast('Choose a swimmer from your team.');
+  if(!cs){toast('Time format: 58.32 or 1:02.45');return $('#tTime').focus()}
+  if(!date||date>today)return toast('Check the date.');
+  const pb=await run(()=>saveTime(w,$('#tEv').value,$('#tCo').value,cs,date,$('#tMeet').value));
+  if(pb!==false){toast(nm(w)+' · '+fmt(cs)+(pb===true?' · new PB!':' saved'));$('#tTime').value='';$('#tTime').focus()}});
+$('#bulkForm').addEventListener('submit',async e=>{e.preventDefault();const date=val('bDate'),ev=$('#bEv').value,co=$('#bCo').value,meet=$('#bMeet').value;
+  if(!date||date>today)return toast('Check the date.');
+  const ins=$$('#bulkRows input[data-w]').filter(i=>i.value.trim());if(!ins.length)return toast('Type at least one time.');
+  const bad=ins.filter(i=>!parse(i.value));if(bad.length){bad[0].focus();return toast(bad.length+' time'+(bad.length>1?'s are':' is')+' not in the format 58.32 or 1:02.45')}
+  let n=0,pbs=0;for(const i of ins){const w=S.swimmers.find(x=>x.id===i.dataset.w);if(!w)continue;const r=await run(()=>saveTime(w,ev,co,parse(i.value),date,meet));if(r===false)break;n++;if(r===true)pbs++;i.value=''}
+  if(n)toast(`${n} swim${n>1?'s':''} saved${pbs?` · ${pbs} new PB${pbs>1?'s':''}`:''}`);bulkKey='';render()});
+function fillFromMeet(sel,co,dt){const m=S.meets.find(x=>x.id===$(sel).value);if(m){$(co).value=m.course;if(m.date)$(dt).value=m.date}}
+$('#tMeet').addEventListener('change',()=>fillFromMeet('#tMeet','#tCo','#tDate'));
+$('#bMeet').addEventListener('change',()=>{fillFromMeet('#bMeet','#bCo','#bDate');render()});
+['tTeam','bTeam','bEv','bCo','bGe'].forEach(id=>$('#'+id).addEventListener('change',render));
+$('#mtSel').addEventListener('change',e=>{curTeam=e.target.value;render()});
+['fEv','fCo','fGe','fAg','fCt','fYr'].forEach(id=>$('#'+id).addEventListener('change',()=>renderRank(ix())));
+$('#fQ').addEventListener('input',()=>renderRank(ix()));
+$('#tmQ').addEventListener('input',()=>renderTeams());
+['swQ','swF','swG'].forEach(id=>$('#'+id).addEventListener('input',()=>renderSwimmers(ix())));
+$('#hCo').addEventListener('click',e=>{const b=e.target.closest('button');if(b){hCo=b.dataset.co;renderHome(ix())}});
+$('#enMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;renderEnter(ix())}});
+dlg.addEventListener('change',e=>{if(e.target.id==='pgSel'){pgKey=e.target.value;dlgFn&&dlgFn()}});
+dlg.addEventListener('submit',e=>{if(e.target.id!=='edSw')return;e.preventDefault();const id=e.target.dataset.id,by=+$('#dBy').value;
+  if(!(by>=1920&&by<=new Date().getFullYear()))return toast('Check the birth year.');
+  run(()=>C('swimmers').doc(id).update({first:$('#dFirst').value.trim(),last:$('#dLast').value.trim(),gender:$('#dGe').value,birthYear:by}),'Swimmer updated')});
+
+document.addEventListener('click',e=>{
+  const cur=e.target.closest('[data-cur]');if(cur){curTeam=cur.dataset.cur;if(dlg.open)dlg.close();return}
+  const b=e.target.closest('[data-act]');
+  if(b){e.preventDefault();const a=b.dataset.act;if(a==='close')return dlg.close();
+    if(CONFIRM.has(a)&&!b.dataset.armed){b.dataset.armed='1';b.textContent='Click again to confirm';return}
+    b.disabled=true;Promise.resolve(ACT[a]?.(b.dataset.id)).finally(()=>{b.disabled=false});return}
+  const r=e.target.closest('[data-sw],[data-team],[data-meet]');if(!r)return;e.preventDefault();
+  const d=r.dataset;if(d.sw)openDlg(()=>showSwimmer(d.sw));else if(d.team)openDlg(()=>showTeam(d.team));else openDlg(()=>showMeet(d.meet));
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.row,.li[data-sw]'))e.target.click()});
+
+let ga=null;const logView=()=>{try{const v=location.hash.slice(1)||'home';ga&&ga.logEvent('page_view',{page_title:v,page_location:location.href,page_path:'/'+v})}catch(e){}};
+const VIEWS=['home','rankings','teams','swimmers','meets','my-team','enter','account'];
+function route(){const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'home';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));if(dlg.open)dlg.close();scrollTo(0,0)}
+addEventListener('hashchange',()=>{route();logView()});
+
+const evOpts=EVENTS.map(x=>[x,x]);for(const id of ['fEv','tEv','bEv']){opts($('#'+id),evOpts);$('#'+id).value='100 Free'}
+for(const id of ['tDate','bDate']){$('#'+id).value=today;$('#'+id).max=today}
+route();render();
+
+function sub(name){
+  const timer=setTimeout(()=>status("Shared data can't be reached yet. It will appear as soon as the connection answers."),10000);
+  C(name).onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(timer);status('')}S[name]=snap.docs.map(d=>({id:d.id,...d.data()}));render()},
+    e=>{clearTimeout(timer);status('Could not load '+name+(e?.code==='permission-denied'?': check your Firestore rules.':'.'))});
+}
+const CFG=window.FIREBASE_CONFIG||{};
+if(!window.firebase||!CFG.apiKey||String(CFG.apiKey).startsWith('PASTE')){status('Setup needed: paste your Firebase settings into config.js (see SETUP.md).');render()}
+else{
+  firebase.initializeApp(CFG);const auth=firebase.auth();db=firebase.firestore();
+  try{if(CFG.measurementId&&firebase.analytics){ga=firebase.analytics();logView()}}catch(e){}
+  ['teams','swimmers','meets','times','coaches','requests'].forEach(sub);
+  C('admins').onSnapshot(s=>{admins=new Set(s.docs.map(d=>d.id));isAdmin=!!me&&admins.has(me);render()},()=>{});
+  signIn=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>{if(!/popup-closed|cancelled-popup/.test(e.code||''))toast('Sign-in failed: '+(e.message||e.code))});
+  signOut=()=>auth.signOut().then(()=>{toast('Signed out');location.hash='home'});
+  auth.onAuthStateChanged(u=>{me=u?u.uid:null;claudeName=u?.displayName||'';email=u?.email||'';canWrite=!!u;isAdmin=!!me&&admins.has(me);profFilled=false;setFor='';render()});
+}
+}
+</script>
+</body>
+</html>
